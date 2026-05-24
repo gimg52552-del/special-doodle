@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>생물 분류 개념맵</title>
+<style>
+  :root{
+    --bg:#101815; --panel:#1a2420; --panel2:#202b27; --line:#c7f6b6;
+    --text:#eef8ee; --muted:#b8c8bd; --accent:#77ffc7; --accent2:#c8ff6d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(circle at 50% 25%,#29442b 0,#101815 55%,#080d0b 100%);color:var(--text);overflow:hidden}
+  .app{width:100vw;height:100vh;position:relative}
+  .top{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:min(760px,92vw);background:rgba(20,25,23,.92);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:14px 24px;box-shadow:0 10px 35px rgba(0,0,0,.4);z-index:5;text-align:center}
+  .top h1{margin:0;font-size:24px;letter-spacing:-.04em}.top p{margin:4px 0 0;color:var(--muted);font-size:14px}
+  .map{position:absolute;inset:80px 0 170px 0;overflow:auto;cursor:grab}.canvas{position:relative;width:1500px;height:980px;margin:0 auto}
+  svg{position:absolute;inset:0;width:1500px;height:980px;pointer-events:none}.edge{stroke:rgba(218,255,199,.55);stroke-width:3;filter:drop-shadow(0 0 5px rgba(119,255,199,.35))}
+  .node{position:absolute;transform:translate(-50%,-50%);min-width:92px;min-height:58px;padding:9px 12px;border-radius:18px;background:rgba(31,42,38,.95);border:2px solid rgba(119,255,199,.7);box-shadow:0 0 0 4px rgba(119,255,199,.08),0 0 22px rgba(119,255,199,.22);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:15px;color:#fff;user-select:none;transition:.15s}
+  .node:hover{scale:1.07;background:#263a33}.node.active{border-color:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.14),0 0 26px rgba(255,255,255,.5)}
+  .node.small{font-size:13px;min-width:78px;min-height:48px;border-color:rgba(200,255,109,.65)}.node.domain{border-color:#79d7ff}.node.kingdom{border-color:#c8ff6d}.node.plant{border-color:#7aff99}.node.animal{border-color:#ffcf70}
+  .panel{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(980px,92vw);min-height:138px;background:rgba(18,24,22,.95);border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:18px 22px;box-shadow:0 -8px 36px rgba(0,0,0,.45);z-index:10}
+  .panel h2{margin:0 0 8px;font-size:28px;letter-spacing:-.04em}.tag{display:inline-block;margin:0 6px 8px 0;padding:4px 9px;border-radius:999px;background:rgba(119,255,199,.14);color:var(--accent);font-size:13px;font-weight:700}.panel ul{margin:5px 0 0 20px;padding:0;columns:2;column-gap:28px}.panel li{margin:4px 0;color:#e9f4ea;break-inside:avoid}.hint{color:var(--muted)}
+  .side{position:absolute;right:14px;top:130px;width:64px;background:rgba(18,24,22,.84);border-radius:28px;padding:10px 8px;z-index:6;display:flex;flex-direction:column;gap:10px}.btn{border:0;border-radius:18px;padding:10px 6px;background:rgba(255,255,255,.08);color:#fff;font-weight:800;cursor:pointer}.btn:hover{background:rgba(255,255,255,.16)}
+  @media(max-width:700px){.panel ul{columns:1}.top h1{font-size:20px}.panel h2{font-size:22px}.map{inset:72px 0 210px 0}.panel{min-height:190px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top"><h1>생물 분류 개념맵</h1><p>노드를 클릭하면 사진 속 개념과 특징을 볼 수 있습니다.</p></div>
+  <div class="side"><button class="btn" onclick="focusSet('all')">전체</button><button class="btn" onclick="focusSet('domains')">3역</button><button class="btn" onclick="focusSet('plants')">식물</button><button class="btn" onclick="focusSet('animals')">동물</button></div>
+  <div class="map" id="map"><div class="canvas" id="canvas"><svg id="edges"></svg></div></div>
+  <section class="panel"><h2 id="title">공통조상</h2><div id="tags"></div><ul id="desc"><li>노드를 클릭해 설명을 확인하세요.</li></ul></section>
+</div>
+<script>
+const DATA = {
+  common:{label:'공통조상',x:750,y:85,type:'root',tags:['계통수'],desc:['생물의 계통을 나뭇가지 모양으로 나타낸 그림','공통 조상에서 유래한 공통된 특징을 이용하여 작성','분기점은 갈라져 나온 두 생물 집단의 최근 공통 조상을 나타냄']},
+  taxonomy:{label:'분류',x:500,y:180,type:'small',parent:'common',tags:['분류의 개념'],desc:['공통된 특징을 바탕으로 생물을 여러 무리로 나누는 것','생물들 사이의 계통을 밝히는 것이 목적']},
+  species:{label:'종',x:300,y:275,type:'small',parent:'taxonomy',tags:['종의 정의'],desc:['생물분류의 가장 기본이 되는 분류군','다른 종과 생식적으로 격리된 자연 집단','같은 종의 개체 사이에서는 생식능력이 있는 자손이 태어남']},
+  name:{label:'학명',x:500,y:285,type:'small',parent:'taxonomy',tags:['이명법'],desc:['학명은 국제적으로 통용되는 생물의 이름','학명(이명법): 속명 + 종소명 + 명명자','린네에 의해 제시된 이명법 사용','라틴어 또는 라틴어화하여 이탤릭체로 기록','속명의 첫 글자는 대문자, 종소명의 첫 글자는 소문자로 표기','명명자는 생략할 수 있음']},
+  rank:{label:'분류계급',x:700,y:280,type:'small',parent:'taxonomy',tags:['분류 단계'],desc:['분류군의 범위를 넓혀 가면서 종, 속, 과, 목, 강, 문, 계, 역과 같은 8개의 분류 단계로 배정','가까운 공통 조상을 공유하는 생물들은 좁은 범위에서 분류군을 형성','더 먼 공통 조상을 공유하는 생물들은 좀 더 넓은 범위에서 분류군을 형성','종 → 속 → 과 → 목 → 강 → 문 → 계 → 역']},
+
+  system:{label:'생물분류체계',x:950,y:180,type:'small',parent:'common',tags:['분류체계'],desc:['다양한 종을 비교하여 계통적으로 관련 있는 종끼리 묶어 체계적으로 정리한 것','생물의 진화적 유연관계를 반영','초기에는 형태와 구조의 유사성을 중심으로 이루어짐','최근의 생물분류체계는 진화적 관계를 더욱 명확하게 반영']},
+  two:{label:'2계',x:1110,y:280,type:'small',parent:'system',tags:['2계 생물분류체계'],desc:['생물을 식물계와 동물계로 구분']},
+  three:{label:'3계',x:1000,y:360,type:'small',parent:'system',tags:['3계 생물분류체계'],desc:['현미경의 발달로 미생물이 발견됨','식물계, 동물계 중 어디에도 속하지 않는 생물종들을 묶어 원생생물계로 분류']},
+  five:{label:'5계',x:1150,y:440,type:'small',parent:'system',tags:['5계 생물분류체계'],desc:['전자현미경의 발달로 핵막이 없는 원핵생물계가 원생생물계에서 분리됨','생물의 영양방식을 고려하여 식물계에서 균계를 분리']},
+  six:{label:'3역 6계',x:930,y:470,type:'small',parent:'system',tags:['3역 6계 생물분류체계'],desc:['특정 rRNA의 염기서열을 이용하여 작성한 계통수를 근거로 분류','세균역, 고균역, 진핵생물역의 3역과 진정세균계, 고균계, 원생생물계, 식물계, 균계, 동물계의 6계로 분류']},
+
+  bacteriaDomain:{label:'세균역',x:470,y:470,type:'domain',parent:'six',tags:['3역의 특징'],desc:['핵막과 막성 세포소기관이 없는 원핵세포','세포벽의 펩티도글리칸: 있음','히스톤과 결합한 DNA: 없음','염색체 모양: 원형']},
+  archaeaDomain:{label:'고균역',x:720,y:470,type:'domain',parent:'six',tags:['3역의 특징'],desc:['핵막과 막성 세포소기관이 없는 원핵세포','세포벽의 펩티도글리칸: 없음','히스톤과 결합한 DNA: 일부 있음','염색체 모양: 원형']},
+  eukaryaDomain:{label:'진핵생물역',x:970,y:580,type:'domain',parent:'six',tags:['3역의 특징'],desc:['핵막과 막성 세포소기관이 있는 진핵세포','세포벽의 펩티도글리칸: 없음','히스톤과 결합한 DNA: 있음','염색체 모양: 선형']},
+  eubacteria:{label:'진정세균계',x:330,y:580,type:'kingdom',parent:'bacteriaDomain',tags:['6계의 특징'],desc:['단세포 원핵생물','세포벽에 펩티도글리칸 성분이 있다','독립영양생물과 종속영양생물이 모두 포함됨','분열법으로 증식하고 세대가 짧다','예: 포도상구균, 젖산균, 대장균, 남세균']},
+  archaea:{label:'고균계',x:610,y:585,type:'kingdom',parent:'archaeaDomain',tags:['6계의 특징'],desc:['단세포 원핵생물','세포벽에 펩티도글리칸 성분이 없다','대부분 극한 환경에서 서식한다','예: 극호열균, 극호염균, 메테인 생성균']},
+  protist:{label:'원생생물계',x:835,y:690,type:'kingdom',parent:'eukaryaDomain',tags:['6계의 특징'],desc:['동물계, 식물계, 균계에 속하지 않는 진핵생물이 묶인 무리','대부분 단세포 진핵생물이며, 독립영양생물, 종속영양생물, 혼합영양생물이 모두 포함됨','예: 아메바, 짚신벌레, 유글레나, 다시마, 미역']},
+  plant:{label:'식물계',x:1030,y:695,type:'plant',parent:'eukaryaDomain',tags:['6계의 특징','식물계의 특징'],desc:['다세포 진핵생물','세포벽에 셀룰로스 성분이 있다','주로 육상에서 서식하며, 광합성을 하는 독립영양생물','엽록소 a, 엽록소 b, 카로티노이드 등의 광합성색소가 있음','세포와 바깥에는 셀룰로스 성분의 세포벽이 있음','잎에 있는 큐티클층은 수분 손실을 막고, 기공은 기체교환에 따른 수분 손실을 최소화']},
+  fungi:{label:'균계',x:1230,y:700,type:'kingdom',parent:'eukaryaDomain',tags:['6계의 특징'],desc:['효모와 같은 단세포 진핵생물도 있지만 대부분 다세포 진핵생물','세포벽에 키틴 성분이 있으며, 몸은 균사로 이루어져 있다','포자로 번식하며, 종속영양생물','예: 버섯, 곰팡이, 효모']},
+  animal:{label:'동물계',x:1070,y:835,type:'animal',parent:'eukaryaDomain',tags:['6계의 특징','동물계의 특징'],desc:['다세포 진핵생물','세포벽이 없다','종속영양생물','다양한 운동기관을 이용하여 장소를 이동하며, 먹이를 섭취하여 살아감','감각기관과 운동기관이 발달해 있어 주위의 환경변화에 빠르고 적극적으로 반응']},
+
+  plantClass:{label:'식물의 분류',x:720,y:760,type:'plant',parent:'plant',tags:['관다발','종자','씨방'],desc:['관다발의 유무, 종자의 유무, 씨방의 유무로 구분','녹조류와 식물의 공통점: 엽록소 a, 엽록소 b, 카로티노이드를 가지고, 광합성 산물이 녹말이며, 셀룰로스 성분의 세포벽이 있다','식물은 건조한 육상 환경에 적응하는 과정에서 뿌리, 줄기, 잎 등의 기관이 분화되었다']},
+  nonVascular:{label:'비관다발식물',x:520,y:870,type:'plant small',parent:'plantClass',tags:['각태류식물문','선태식물문','태류식물문'],desc:['최초의 육상식물, 수중 생활에서 육상 생활로 옮겨 가는 중간 단계의 특성을 나타냄','관다발이 없어 관다발을 통한 물과 양분의 수송이 이루어지지 못하므로, 물기가 마르지 않는 습한 곳에서 서식','기관이 발달하지 않았으나 몸을 지지하는 헛뿌리를 가짐','포자로 번식하며, 우산이끼, 솔이끼, 뿔이끼 등이 있다']},
+  seedless:{label:'비종자 관다발식물',x:735,y:900,type:'plant small',parent:'plantClass',tags:['양치식물문'],desc:['뿌리, 줄기, 잎의 구분이 뚜렷하고, 관다발을 가짐','관다발에는 형성층이 없고, 헛물관과 체관을 가짐','그늘지고 습한 곳에 서식하며, 포자로 번식','석송, 고사리, 고비, 쇠뜨기 등이 있다']},
+  seed:{label:'종자식물',x:945,y:900,type:'plant small',parent:'plantClass',tags:['겉씨식물','속씨식물'],desc:['육상 생활에 가장 잘 적응한 식물 무리, 식물 중 가장 많은 종을 포함','뿌리, 줄기, 잎의 구분이 뚜렷하고, 관다발이 잘 발달함','종자로 번식하며, 종자는 단단한 껍질에 둘러싸여 있음','씨방의 유무에 따라 겉씨식물과 속씨식물로 구분']},
+  gymno:{label:'겉씨식물',x:900,y:985,type:'plant small',parent:'seed',tags:['외떡잎/쌍떡잎 아님'],desc:['씨방이 없어서 밑씨가 겉으로 드러나 있다','꽃잎과 꽃받침이 발달하지 않고, 암수 생식 기관이 따로 형성된다','관다발은 체관과 헛물관으로 이루어져 있다','소철식물문, 은행식물문, 마황식물문, 구과식물문으로 분류','대표적인 겉씨식물은 소나무, 전나무, 향나무, 측백나무, 은행나무, 가문비나무, 소철, 구상나무 등이 있다']},
+  angio:{label:'속씨식물',x:1090,y:985,type:'plant small',parent:'seed',tags:['외떡잎식물','쌍떡잎식물'],desc:['밑씨가 씨방에 들어 있으며, 밑씨는 수정 후 종자로 발달한다','오늘날 지구에서 가장 번성하는 식물 무리이며, 꽃잎과 꽃받침이 잘 발달하였다','관다발은 물관과 체관으로 이루어져 있다','외떡잎식물은 벼, 보리, 밀, 옥수수, 강아지풀, 백합 등이 있다','쌍떡잎식물은 콩, 무궁화, 민들레, 장미, 국화, 해바라기, 개나리 등이 있다']},
+
+  animalClass:{label:'동물의 분류',x:1290,y:835,type:'animal',parent:'animal',tags:['몸의 대칭성','배엽의 수','원구와 입의 관계','DNA와 RNA 염기서열'],desc:['몸의 대칭성에 따라 무대칭 동물, 방사 대칭 동물, 좌우 대칭 동물로 분류','배엽의 수에 따라 무배엽성 동물, 2배엽성 동물, 3배엽성 동물로 분류','원구와 입의 관계에 따라 선구동물과 후구동물로 분류','DNA나 RNA 염기서열을 이용하여 분류']},
+  sponge:{label:'해면동물',x:1340,y:550,type:'animal small',parent:'animalClass',tags:['무배엽성','무대칭성'],desc:['포배 단계의 동물로 조직이나 기관이 분화되어 있지 않다','무대칭성이며, 배엽을 형성하지 않는다','대부분 바다에서 고착 생활을 하며, 물의 흐름을 일으켜 물속에 떠 있는 먹이를 걸러 섭취한다','예: 보라해면, 주황해변해면, 해로동굴해면, 환상테리해면 등']},
+  cnidaria:{label:'자포동물',x:1380,y:650,type:'animal small',parent:'animalClass',tags:['2배엽성','방사 대칭성'],desc:['몸은 방사 대칭이며, 2배엽성동물이다','자세포가 있는 촉수를 이용하여 먹이를 잡거나 몸을 보호한다','예: 말미잘, 산호, 해파리, 히드라 등']},
+  flatworm:{label:'편형동물',x:1380,y:750,type:'animal small',parent:'animalClass',tags:['3배엽성','좌우 대칭성','선구동물','촉수담륜동물'],desc:['몸은 납작하고 좌우 대칭이며, 3배엽성동물로 촉수담륜동물','원구는 입으로 발달하지만 항문이 없다','예: 플라나리아, 촌충, 디스토마, 납작벌레, 간흡충, 유구조충 등']},
+  mollusk:{label:'연체동물',x:1380,y:850,type:'animal small',parent:'animalClass',tags:['3배엽성','선구동물','촉수담륜동물'],desc:['몸은 좌우 대칭이며 3배엽성동물, 선구동물로 촉수담륜동물','체절이 없다','몸은 부드러운 외투막으로 둘러싸여 있으며, 대부분 패각이 있어 몸을 보호한다','예: 달팽이, 소라, 대합, 홍합, 오징어, 문어 등']},
+  annelid:{label:'환형동물',x:1380,y:950,type:'animal small',parent:'animalClass',tags:['3배엽성','선구동물','촉수담륜동물'],desc:['몸은 좌우 대칭이며 3배엽성동물, 선구동물로 촉수담륜동물','몸은 긴 원통형이고 수많은 체절로 되어 있다','투과성이 큰 피부로 호흡을 하고 소화관이 길게 발달하였다','예: 지렁이, 갯지렁이, 거머리 등']},
+  nematode:{label:'선형동물',x:1230,y:960,type:'animal small',parent:'animalClass',tags:['3배엽성','선구동물','탈피동물'],desc:['몸은 좌우 대칭이며 3배엽성 동물, 선구동물, 탈피동물','몸은 원통형으로 체절이 없으며, 거의 모든 서식 환경에 존재한다','몸의 겉은 큐티클층으로 덮여 있어 주기적인 탈피를 한다','호흡기와 순환기가 발달하지 않고, 체표면으로 기체 교환을 한다','예: 예쁜꼬마선충, 회충, 요충 등']},
+  arthropod:{label:'절지동물',x:1190,y:850,type:'animal small',parent:'animalClass',tags:['3배엽성','선구동물','탈피동물'],desc:['몸은 좌우 대칭이며 3배엽성동물, 선구동물, 탈피동물','전체 동물 중의 대부분을 차지한다','체절로 된 몸은 키틴이 포함된 단단한 외골격으로 덮여 있어 성장 시 탈피를 한다','아가미나 기관으로 기체 교환을 하며, 개방혈관계를 가진다','예: 잠자리, 나비, 게, 가재, 노래기, 지네, 거미, 전갈, 진드기 등']},
+  echino:{label:'극피동물',x:1190,y:735,type:'animal small',parent:'animalClass',tags:['후구동물','방사 대칭성'],desc:['3배엽성 동물로 후구동물이며, 유생은 좌우 대칭이지만 성체는 방사 대칭의 몸 구조를 갖는다','몸의 표면에 작은 돌기가 있고 단단한 내골격 성분이 있다','호흡, 순환, 운동의 복합적인 역할을 담당하는 수관계를 가지고 있으며, 수관계와 연결된 관족을 움직여 운동한다','예: 불가사리, 해삼, 성게, 바다나리 등']},
+  chordate:{label:'척삭동물',x:1190,y:610,type:'animal small',parent:'animalClass',tags:['후구동물','좌우 대칭성'],desc:['3배엽성 동물로 후구동물이며, 몸은 좌우 대칭이다','체절 구조를 가지며, 배 발생 초기에 등 쪽의 속이 빈 신경다발, 항문 뒤의 근육성 꼬리 등이 나타난다','일생 또는 발생 과정 중 일정 시기에 척삭을 가진다','미삭동물: 유생 시기에만 척삭이 나타났다가 없어짐. 예: 우렁쉥이, 미더덕','두삭동물: 일생동안 뚜렷한 척삭이 나타남. 예: 창고기','척추동물: 발생 초기에는 척삭이 나타나지만 성장하면서 척추로 대체. 예: 붕어, 개구리, 사람']}
+};
+
+const LINKS = Object.entries(DATA).filter(([k,v])=>v.parent).map(([k,v])=>[v.parent,k]);
+const canvas = document.getElementById('canvas');
+const edges = document.getElementById('edges');
+for(const [id,n] of Object.entries(DATA)){
+  const el=document.createElement('button'); el.className='node '+(n.type||''); el.id='node-'+id; el.style.left=n.x+'px'; el.style.top=n.y+'px'; el.textContent=n.label; el.onclick=()=>show(id); canvas.appendChild(el);
+}
+for(const [a,b] of LINKS){
+  const A=DATA[a],B=DATA[b]; const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+  line.setAttribute('x1',A.x); line.setAttribute('y1',A.y); line.setAttribute('x2',B.x); line.setAttribute('y2',B.y); line.setAttribute('class','edge'); edges.appendChild(line);
+}
+function show(id){
+  document.querySelectorAll('.node').forEach(n=>n.classList.remove('active'));
+  document.getElementById('node-'+id).classList.add('active');
+  const n=DATA[id];
+  document.getElementById('title').textContent=n.label;
+  document.getElementById('tags').innerHTML=(n.tags||[]).map(t=>`<span class="tag">${t}</span>`).join('');
+  document.getElementById('desc').innerHTML=n.desc.map(d=>`<li>${d}</li>`).join('');
+}
+function focusSet(mode){
+  const map=document.getElementById('map');
+  const targets={all:[450,220],domains:[450,350],plants:[500,720],animals:[1050,520]};
+  const [x,y]=targets[mode]||targets.all; map.scrollTo({left:x,top:y,behavior:'smooth'});
+}
+show('common');
+window.onload=()=>focusSet('all');
+</script>
+</body>
+</html>
